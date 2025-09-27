@@ -1,4 +1,5 @@
 import Page from '../models/Page.js';
+import { processImageUrls, normalizeFilePath } from '../utils/imageUtils.js';
 
 // CREATE
 export const createPage = async (req, res) => {
@@ -7,7 +8,7 @@ export const createPage = async (req, res) => {
     if (!pageName) {
       return res.status(400).json({ error: 'Page name is required' });
     }
-    const backgroundImage = req.files?.backgroundImage?.[0]?.path || req.body.backgroundImage;
+    const backgroundImage = req.files?.backgroundImage?.[0]?.path ? normalizeFilePath(req.files.backgroundImage[0].path) : req.body.backgroundImage;
     const page = new Page({
       pageName,
       slug: pageName.toLowerCase().replace(/\s+/g, '-'),
@@ -25,7 +26,11 @@ export const createPage = async (req, res) => {
 export const getAllPages = async (req, res) => {
   try {
     const pages = await Page.find({}).sort({ createdAt: -1 });
-    res.status(200).json(pages);
+    const processedPages = pages.map(page => {
+      const pageObj = page.toObject();
+      return processImageUrls(pageObj, ['backgroundImage'], req);
+    });
+    res.status(200).json(processedPages);
   } catch (error) {
     res.status(500).json({ error: 'Failed to get pages' });
   }

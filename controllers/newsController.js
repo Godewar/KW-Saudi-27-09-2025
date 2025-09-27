@@ -1,4 +1,5 @@
 import News from '../models/News.js';
+import { processImageUrls, normalizeFilePath } from '../utils/imageUtils.js';
 
 // Create news
 export const createNews = async (req, res) => {
@@ -17,12 +18,12 @@ export const createNews = async (req, res) => {
       eventDate
     } = req.body;
 
-    const contentImage = req.files?.contentImage?.[0]?.path;
-    const coverImage = req.files?.coverImage?.[0]?.path;
+    const contentImage = req.files?.contentImage?.[0]?.path ? normalizeFilePath(req.files.contentImage[0].path) : null;
+    const coverImage = req.files?.coverImage?.[0]?.path ? normalizeFilePath(req.files.coverImage[0].path) : null;
     
     // Handle multiple additional images
     const additionalImages = req.files?.additionalImages ? 
-      req.files.additionalImages.map(file => file.path) : [];
+      req.files.additionalImages.map(file => normalizeFilePath(file.path)) : [];
 
     const news = new News({
       title,
@@ -49,7 +50,11 @@ export const createNews = async (req, res) => {
 export const getAllNews = async (req, res) => {
   try {
     const news = await News.find().sort({ createdAt: -1 });
-    res.status(200).json(news);
+    const processedNews = news.map(item => {
+      const newsObj = item.toObject();
+      return processImageUrls(newsObj, ['contentImage', 'coverImage', 'additionalImages'], req);
+    });
+    res.status(200).json(processedNews);
   } catch (error) {
     res.status(500).json({ error: 'Failed to fetch news' });
   }
@@ -60,7 +65,8 @@ export const getNewsById = async (req, res) => {
   try {
     const news = await News.findById(req.params.id);
     if (!news) return res.status(404).json({ error: 'News not found' });
-    res.status(200).json(news);
+    const processedNews = processImageUrls(news.toObject(), ['contentImage', 'coverImage', 'additionalImages'], req);
+    res.status(200).json(processedNews);
   } catch (error) {
     res.status(500).json({ error: 'Failed to get news' });
   }

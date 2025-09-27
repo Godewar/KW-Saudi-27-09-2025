@@ -1,4 +1,5 @@
 import HomePage from "../models/homepage.js";
+import { processImageUrls, normalizeFilePath } from '../utils/imageUtils.js';
 
 
 // CREATE Home Page
@@ -8,7 +9,7 @@ export const createHomePage = async (req, res) => {
 
     // handle uploaded images
     const images = req.files?.backgroundImage
-      ? req.files.backgroundImage.map(file => file.path)
+      ? req.files.backgroundImage.map(file => normalizeFilePath(file.path))
       : [];
 
     const newPage = new HomePage({
@@ -30,7 +31,11 @@ export const createHomePage = async (req, res) => {
 export const getAllHomePages = async (req, res) => {
   try {
     const pages = await HomePage.find().sort({ createdAt: -1 });
-    res.json(pages);
+    const processedPages = pages.map(page => {
+      const pageObj = page.toObject();
+      return processImageUrls(pageObj, ['backgroundImage'], req);
+    });
+    res.json(processedPages);
   } catch (error) {
     res.status(500).json({ message: "Error fetching Home Pages", error });
   }
